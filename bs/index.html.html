@@ -1,0 +1,976 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Larana Technologies</title>
+    <meta name="description" content="Starter single-page app for Larana Technology Company (AC e-commerce & services)" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* small utility for modal backdrop */
+        .backdrop { background: rgba(2,6,23,0.5); }
+        /* subtle card hover */
+        .card-hover:hover { transform: translateY(-6px); box-shadow: 0 10px 25px rgba(2,6,23,0.08); }
+        /* smooth transitions */
+        .anim { transition: all .18s ease-in-out; }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-b from-sky-50 to-white text-slate-800">
+    <div id="root"></div>
+
+    <!-- React + ReactDOM + Babel (for quick prototyping in a single HTML file) -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- Dark mode toggle (button + styles + behavior) -->
+    <style>
+        /* Dark-mode utility overrides (minimal, uses !important to override Tailwind utilities) */
+        .dark-mode body { background: linear-gradient(180deg,#071024,#020617) !important; color: #dbeafe !important; }
+        .dark-mode .bg-white { background-color: #071022 !important; }
+        .dark-mode .text-slate-800 { color: #e6eef8 !important; }
+        .dark-mode .text-slate-500, .dark-mode .text-slate-600 { color: #9fb0c8 !important; }
+        .dark-mode .border-slate-100 { border-color: rgba(255,255,255,0.04) !important; }
+        .dark-mode .bg-sky-50 { background-color: rgba(6,15,28,0.35) !important; }
+        .dark-mode .backdrop { background: rgba(2,6,23,0.7) !important; }
+        .dark-mode .footer { background: linear-gradient(180deg,#071024,#020617) !important; color: #cfe3ff !important; }
+        .dark-mode input, .dark-mode textarea, .dark-mode select { background-color: rgba(255,255,255,0.03) !important; color: #e6eef8 !important; border-color: rgba(255,255,255,0.04) !important; }
+        .dark-mode .card-hover { background: linear-gradient(180deg,#071022,#02101a) !important; box-shadow: none; border-color: rgba(255,255,255,0.03) !important; }
+        /* Toggle button */
+        #darkToggle {
+            position: fixed;
+            top: 16px;
+            right: 16px;
+            z-index: 60;
+            display:inline-flex;
+            align-items:center;
+            justify-content:center;
+            width:44px;
+            height:44px;
+            border-radius:10px;
+            background: rgba(255,255,255,0.9);
+            color: #0b1220;
+            border: 1px solid rgba(2,6,23,0.06);
+            cursor:pointer;
+            transition: transform .12s ease, background .12s ease, color .12s ease;
+            box-shadow: 0 6px 18px rgba(2,6,23,0.08);
+            font-size:18px;
+        }
+        #darkToggle:hover { transform: translateY(-3px); }
+        .dark-mode #darkToggle { background: rgba(255,255,255,0.06) !important; color: #e6eef8 !important; border-color: rgba(255,255,255,0.06) !important; }
+    </style>
+
+    <button id="darkToggle" aria-pressed="false" aria-label="Toggle dark mode" title="Toggle dark mode">☾</button>
+
+    <script>
+        (function(){
+            const KEY = 'larana_dark';
+            const btn = document.getElementById('darkToggle');
+            const root = document.documentElement;
+
+            function apply(isDark){
+                if (isDark) {
+                    root.classList.add('dark-mode');
+                    btn.textContent = '☀';
+                    btn.setAttribute('aria-pressed','true');
+                    btn.title = 'Switch to light mode';
+                } else {
+                    root.classList.remove('dark-mode');
+                    btn.textContent = '☾';
+                    btn.setAttribute('aria-pressed','false');
+                    btn.title = 'Switch to dark mode';
+                }
+                try { localStorage.setItem(KEY, isDark ? '1' : '0'); } catch {}
+            }
+
+            // Initialize from storage (fallback: follow prefers-color-scheme)
+            let stored = null;
+            try { stored = localStorage.getItem(KEY); } catch {}
+            if (stored === null) {
+                const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+                apply(prefersDark);
+            } else {
+                apply(stored === '1');
+            }
+
+            btn.addEventListener('click', function(){
+                const nowDark = root.classList.contains('dark-mode');
+                apply(!nowDark);
+            });
+        })();
+        
+    </script>
+    <script type="text/babel">
+    const { useState, useEffect, useMemo, createContext, useContext } = React;
+
+    /* ---------- Simple localStorage helpers ---------- */
+    const ls = {
+        get: (k, fallback) => {
+            try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fallback; } catch { return fallback; }
+        },
+        set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+    };
+
+    /* ---------- Logo (SVG) ---------- */
+    function Logo({ className = "h-9 w-auto" }) {
+        return (
+            <div className={"flex items-center gap-3 " + className}>
+                <svg width="44" height="44" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" className="rounded-full bg-white p-2 shadow-sm">
+                    {/* gear circle */}
+                    <circle cx="32" cy="32" r="14" stroke="#0369A1" strokeWidth="2.5" fill="#E6F6FF"/>
+                    {/* gear teeth */}
+                    <g stroke="#0369A1" strokeWidth="1.6" strokeLinecap="round">
+                        <path d="M32 14 L32 6" />
+                        <path d="M32 58 L32 50" />
+                        <path d="M50 32 L58 32" />
+                        <path d="M6 32 L14 32" />
+                        <path d="M47 18 L53 12" />
+                        <path d="M11 53 L17 47" />
+                        <path d="M47 46 L53 52" />
+                        <path d="M11 11 L17 17" />
+                    </g>
+                    {/* snowflake center */}
+                    <g stroke="#0369A1" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M32 24 L32 40" />
+                        <path d="M26 28 L38 36" />
+                        <path d="M38 28 L26 36" />
+                    </g>
+                    {/* airflow wave */}
+                    <path d="M14 44 C22 38, 30 40, 38 36 C46 32, 54 34, 58 36" stroke="#60A5FA" strokeWidth="2" fill="none" strokeLinecap="round" />
+                </svg>
+                <div>
+
+                    <div className="font-semibold text-sky-800 text-lg">Larana Technologies Company LTD</div>
+                    <div className="text-xs text-slate-500 -mt-0.5">Air Conditioning Sales & Installation</div>
+                </div>
+            </div>
+        );
+    }
+
+    /* ---------- App Contexts: Products & Cart ---------- */
+    const ProductsContext = createContext();
+    const CartContext = createContext();
+
+    function ProductsProvider({ children }) {
+        const initial = ls.get('larana_products', [
+            { id: 'p-split-1', name: 'Larana Split AC 1.5T', price: 450, category: 'Split AC', stock: 12, description: 'Energy-efficient split AC with inverter tech.', image: '', createdAt: Date.now() },
+            { id: 'p-port-1', name: 'Larana Portable 1.0T', price: 280, category: 'Portable AC', stock: 6, description: 'Compact portable unit for quick cooling.', image: '', createdAt: Date.now() }
+        ]);
+        const [products, setProducts] = useState(initial);
+
+        useEffect(() => ls.set('larana_products', products), [products]);
+
+        const addProduct = (p) => setProducts(prev => [{ ...p, id: 'p-'+Math.random().toString(36).slice(2,9), createdAt: Date.now() }, ...prev]);
+        const updateProduct = (id, data) => setProducts(prev => prev.map(p => p.id === id ? { ...p, ...data } : p));
+        const deleteProduct = (id) => setProducts(prev => prev.filter(p => p.id !== id));
+
+        return (
+            <ProductsContext.Provider value={{ products, addProduct, updateProduct, deleteProduct }}>
+                {children}
+            </ProductsContext.Provider>
+        );
+    }
+
+    function CartProvider({ children }) {
+        const initial = ls.get('larana_cart', []);
+        const [items, setItems] = useState(initial);
+        useEffect(() => ls.set('larana_cart', items), [items]);
+
+        const add = (product, opts = {}) => {
+            setItems(prev => {
+                const idx = prev.findIndex(i => i.product.id === product.id && JSON.stringify(i.opts) === JSON.stringify(opts));
+                if (idx >= 0) {
+                    const copy = [...prev]; copy[idx].qty += 1; return copy;
+                }
+                return [{ product, qty: 1, opts }, ...prev];
+            });
+        };
+        const remove = (index) => setItems(prev => prev.filter((_,i) => i !== index));
+        const updateQty = (index, qty) => setItems(prev => prev.map((it,i) => i===index?{...it,qty}:it));
+        const clear = () => setItems([]);
+        const total = useMemo(() => items.reduce((s,i)=> s + i.product.price*i.qty + (i.opts.installation ? (i.opts.installFee||0) * i.qty : 0), 0), [items]);
+
+        return (
+            <CartContext.Provider value={{ items, add, remove, updateQty, clear, total }}>
+                {children}
+            </CartContext.Provider>
+        );
+    }
+
+    /* ---------- Basic Header ---------- */
+    function Header({ onOpenCart, isAdmin, onAdminToggle }) {
+        return (
+            <header className="sticky top-0 z-40 bg-white/60 backdrop-blur-sm border-b border-slate-100">
+                <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-6">
+                        <Logo />
+                        <nav className="hidden md:flex items-center gap-3 text-slate-600">
+                            <a className="px-3 py-1 rounded hover:bg-slate-50 anim" href="#products">Products</a>
+                            <a className="px-3 py-1 rounded hover:bg-slate-50 anim" href="#installation">Installation</a>
+                            <a className="px-3 py-1 rounded hover:bg-slate-50 anim" href="#services">Services</a>
+                            <a className="px-3 py-1 rounded hover:bg-slate-50 anim" href="#about">About</a>
+                        </nav>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                        <button onClick={onAdminToggle} className="text-sm px-3 py-1 border rounded text-slate-700 hover:bg-slate-50 anim">{isAdmin ? 'Admin' : 'Seller Login'}</button>
+                        <button onClick={onOpenCart} className="bg-sky-600 text-white px-3 py-2 rounded shadow-sm hover:bg-sky-700 anim">Cart</button>
+                    </div>
+                </div>
+            </header>
+        );
+    }
+
+    /* ---------- SearchBar with suggestions ---------- */
+    function SearchBar({ onSelect }) {
+        const { products } = useContext(ProductsContext);
+        const [q, setQ] = useState('');
+        const suggestions = products.filter(p => p.name.toLowerCase().includes(q.toLowerCase())).slice(0,6);
+
+        return (
+            <div className="relative max-w-3xl mx-auto">
+                <input value={q} onChange={e=>setQ(e.target.value)} placeholder="Search products, e.g., Split AC 1.5T" className="w-full border rounded-lg px-4 py-3 shadow-sm focus:outline-none" />
+                {q && suggestions.length > 0 && (
+                    <ul className="absolute left-0 right-0 mt-1 bg-white border rounded shadow-sm max-h-56 overflow-auto">
+                        {suggestions.map(s => (
+                            <li key={s.id} onClick={() => { setQ(''); onSelect(s); }} className="px-4 py-2 hover:bg-slate-50 cursor-pointer">{s.name}</li>
+                        ))}
+                    </ul>
+                )}
+            </div>
+        );
+    }
+
+    /* ---------- Product Card & List ---------- */
+    function ProductCard({ product, onView, onAdd }) {
+        return (
+            <div className="bg-white rounded-lg p-4 border card-hover anim">
+                <div className="h-36 bg-slate-50 rounded-md flex items-center justify-center overflow-hidden">
+                    {product.image ? <img src={product.image} alt={product.name} className="object-contain h-full" /> : <div className="text-slate-400">No image</div>}
+                </div>
+                <h3 className="mt-3 font-medium text-slate-800">{product.name}</h3>
+                <div className="text-sm text-slate-500 mt-1">{product.category}</div>
+                <div className="mt-3 flex items-center justify-between">
+                    <div className="font-semibold text-slate-800">${product.price.toFixed(2)}</div>
+                    <div className="flex gap-2">
+                        <button onClick={() => onView(product)} className="text-sm px-3 py-1 border rounded text-slate-700 hover:bg-slate-50 anim">View</button>
+                        <button onClick={() => onAdd(product)} className="text-sm px-3 py-1 bg-sky-600 text-white rounded anim">Add</button>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    function ProductsGrid({ onOpenProduct, onAddQuick }) {
+        const { products } = useContext(ProductsContext);
+        const [filter, setFilter] = useState('All');
+        const [query, setQuery] = useState('');
+
+        const categories = useMemo(() => ['All', ...new Set(products.map(p=>p.category))], [products]);
+        const filtered = products.filter(p => (filter === 'All' || p.category === filter) && p.name.toLowerCase().includes(query.toLowerCase()));
+
+        return (
+            <section id="products" className="max-w-7xl mx-auto px-4 py-10">
+                <div className="flex flex-col md:flex-row items-center justify-between gap-4 mb-6">
+                    <div className="w-full md:w-1/2">
+                        <SearchBar onSelect={onOpenProduct} />
+                    </div>
+                    <div className="flex items-center gap-3">
+                        <select value={filter} onChange={e=>setFilter(e.target.value)} className="border rounded px-3 py-2">
+                            {categories.map(c=> <option key={c} value={c}>{c}</option>)}
+                        </select>
+                        <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Filter by name" className="border rounded px-3 py-2" />
+                    </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+                    {filtered.map(p => <ProductCard key={p.id} product={p} onView={onOpenProduct} onAdd={onAddQuick} />)}
+                </div>
+            </section>
+        );
+    }
+
+    /* ---------- Product Modal ---------- */
+    function ProductModal({ product, onClose, onAddToCart }) {
+        const [install, setInstall] = useState(false);
+        const installationFee = 60; // demo
+
+        if (!product) return null;
+        return (
+            <div className="fixed inset-0 flex items-center justify-center z-50">
+                <div className="absolute inset-0 backdrop backdrop-blur-sm backdrop-filter backdrop-brightness-75" onClick={onClose}></div>
+                <div className="bg-white rounded-lg shadow-xl max-w-3xl w-full z-10 overflow-auto">
+                    <div className="p-6 flex flex-col md:flex-row gap-6">
+                        <div className="md:w-1/2">
+                            <div className="h-64 bg-slate-50 rounded-md flex items-center justify-center overflow-hidden">
+                                {product.image ? <img src={product.image} alt={product.name} className="object-contain h-full" /> : <div className="text-slate-400">No image</div>}
+                            </div>
+                        </div>
+                        <div className="md:w-1/2">
+                            <h2 className="text-xl font-semibold">{product.name}</h2>
+                            <div className="text-sky-600 font-bold mt-2">${product.price.toFixed(2)}</div>
+                            <div className="text-sm text-slate-500 mt-3">{product.category} • Stock: {product.stock}</div>
+                            <p className="mt-4 text-slate-700">{product.description}</p>
+
+                            <div className="mt-6 flex items-center gap-3">
+                                <label className="flex items-center gap-2">
+                                    <input type="checkbox" checked={install} onChange={e=>setInstall(e.target.checked)} />
+                                    <span className="text-sm">Include installation (${installationFee})</span>
+                                </label>
+                            </div>
+
+                            <div className="mt-6 flex gap-3">
+                                <button onClick={() => { onAddToCart(product, { installation: install, installFee: installationFee }); onClose(); }} className="bg-sky-600 text-white px-4 py-2 rounded">Add to cart</button>
+                                <button onClick={onClose} className="px-4 py-2 border rounded">Close</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    /* ---------- Cart Drawer & Checkout Flow ---------- */
+    function CartDrawer({ isOpen, onClose, onCheckout }) {
+        const { items, remove, updateQty, total } = useContext(CartContext);
+        if (!isOpen) return null;
+        return (
+            <div className="fixed inset-0 z-50">
+                <div className="absolute inset-0 backdrop" onClick={onClose}></div>
+                <div className="absolute right-0 top-0 h-full w-full md:w-96 bg-white shadow-xl p-5 overflow-auto">
+                    <div className="flex items-center justify-between">
+                        <h3 className="text-lg font-semibold">Cart ({items.length})</h3>
+                        <button onClick={onClose} className="text-slate-600">Close</button>
+                    </div>
+                    <div className="mt-4 space-y-4">
+                        {items.length === 0 && <div className="text-slate-500">Your cart is empty.</div>}
+                        {items.map((it, idx) => (
+                            <div key={idx} className="flex items-center gap-3 border rounded p-3">
+                                <div className="w-16 h-16 bg-slate-50 rounded flex items-center justify-center">
+                                    {it.product.image ? <img src={it.product.image} alt={it.product.name} className="object-contain h-full" /> : <div className="text-slate-400 text-xs">No image</div>}
+                                </div>
+                                <div className="flex-1">
+                                    <div className="font-medium">{it.product.name}</div>
+                                    <div className="text-sm text-slate-500">${it.product.price.toFixed(2)} {it.opts.installation && <span className="text-xs text-slate-400">+ install ${it.opts.installFee}</span>}</div>
+                                    <div className="mt-2 flex items-center gap-2">
+                                        <input type="number" min="1" value={it.qty} onChange={e=>updateQty(idx, Math.max(1, Number(e.target.value)))} className="w-20 border rounded px-2 py-1" />
+                                        <button onClick={()=>remove(idx)} className="text-sm text-red-600">Remove</button>
+                                    </div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+
+                    <div className="mt-6 flex items-center justify-between">
+                        <div className="text-slate-600">Total</div>
+                        <div className="font-bold text-lg">${total.toFixed(2)}</div>
+                    </div>
+
+                    <div className="mt-4">
+                        <button onClick={() => onCheckout()} className="w-full bg-emerald-600 text-white py-2 rounded">Proceed to Checkout</button>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    function Checkout({ onDone }) {
+        const { items, clear, total } = useContext(CartContext);
+        const [step, setStep] = useState(0);
+        const [form, setForm] = useState(ls.get('larana_checkout_form', { name: '', email: '', address: '', schedule: '' }));
+        useEffect(()=> ls.set('larana_checkout_form', form), [form]);
+
+        if (items.length === 0) return (
+            <div className="max-w-3xl mx-auto p-6">
+                <div className="bg-white border rounded p-6">Cart empty. Add items before checkout.</div>
+            </div>
+        );
+
+        const placeOrder = () => {
+            const orders = ls.get('larana_orders', []);
+            const newOrder = { id: 'o-'+Math.random().toString(36).slice(2,9), items, form, total, createdAt: Date.now() };
+            ls.set('larana_orders', [newOrder, ...orders]);
+            clear();
+            setStep(3);
+        };
+
+        return (
+            <div className="max-w-3xl mx-auto p-6">
+                <div className="bg-white border rounded p-6">
+                    <div className="flex items-center gap-4 mb-4">
+                        <div className={`px-3 py-1 rounded ${step===0 ? 'bg-sky-600 text-white':'bg-slate-100 text-slate-600'}`}>Cart</div>
+                        <div className={`px-3 py-1 rounded ${step===1 ? 'bg-sky-600 text-white':'bg-slate-100 text-slate-600'}`}>Address</div>
+                        <div className={`px-3 py-1 rounded ${step===2 ? 'bg-sky-600 text-white':'bg-slate-100 text-slate-600'}`}>Payment</div>
+                        <div className={`px-3 py-1 rounded ${step===3 ? 'bg-emerald-600 text-white':'bg-slate-100 text-slate-600'}`}>Confirmation</div>
+                    </div>
+
+                    {step === 0 && (
+                        <div>
+                            {items.map((it, idx) => (
+                                <div key={idx} className="flex items-center justify-between py-2 border-b">
+                                    <div>
+                                        <div className="font-medium">{it.product.name} {it.opts.installation && <span className="text-slate-500 text-sm">+ Installation</span>}</div>
+                                        <div className="text-sm text-slate-500">{it.qty} x ${it.product.price.toFixed(2)}</div>
+                                    </div>
+                                    <div className="font-semibold">${(it.product.price*it.qty + (it.opts.installation ? it.opts.installFee*it.qty : 0)).toFixed(2)}</div>
+                                </div>
+                            ))}
+                            <div className="mt-4 flex justify-end">
+                                <button onClick={()=>setStep(1)} className="px-4 py-2 bg-sky-600 text-white rounded">Enter Address</button>
+                            </div>
+                        </div>
+                    )}
+
+                    {step === 1 && (
+                        <div>
+                            <label className="block text-sm">Full name</label>
+                            <input value={form.name} onChange={e=>setForm({...form, name: e.target.value})} className="w-full border rounded px-3 py-2 mt-1" />
+                            <label className="block text-sm mt-3">Email</label>
+                            <input value={form.email} onChange={e=>setForm({...form, email: e.target.value})} className="w-full border rounded px-3 py-2 mt-1" />
+                            <label className="block text-sm mt-3">Address</label>
+                            <input value={form.address} onChange={e=>setForm({...form, address: e.target.value})} className="w-full border rounded px-3 py-2 mt-1" />
+                            <label className="block text-sm mt-3">Installation schedule (if any)</label>
+                            <input type="datetime-local" value={form.schedule} onChange={e=>setForm({...form, schedule: e.target.value})} className="w-full border rounded px-3 py-2 mt-1" />
+                            <div className="mt-4 flex justify-between">
+                                <button onClick={()=>setStep(0)} className="px-4 py-2 border rounded">Back</button>
+                                <button onClick={()=>setStep(2)} className="px-4 py-2 bg-sky-600 text-white rounded">Proceed to Payment</button>
+                            </div>
+                        </div>
+                    )}
+
+                    {step === 2 && (
+                        <div>
+                            <div className="text-sm text-slate-600">Demo payment: enter imaginary card details</div>
+                            <label className="block text-sm mt-3">Cardholder</label>
+                            <input className="w-full border rounded px-3 py-2 mt-1" />
+                            <label className="block text-sm mt-3">Card number</label>
+                            <input className="w-full border rounded px-3 py-2 mt-1" />
+                            <div className="mt-4 flex justify-between">
+                                <button onClick={()=>setStep(1)} className="px-4 py-2 border rounded">Back</button>
+                                <button onClick={placeOrder} className="px-4 py-2 bg-emerald-600 text-white rounded">Pay ${total.toFixed(2)}</button>
+                            </div>
+                        </div>
+                    )}
+
+                    {step === 3 && (
+                        <div className="text-center">
+                            <div className="text-2xl font-bold text-emerald-600">Order Confirmed</div>
+                            <div className="mt-2 text-slate-600">A confirmation email will be sent to {form.email || 'your email'} (demo).</div>
+                            <div className="mt-6">
+                                <button onClick={onDone} className="px-4 py-2 bg-sky-600 text-white rounded">Back to Shop</button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            </div>
+        );
+    }
+
+    /* ---------- Simple Admin/Seller Dashboard (no-code product management) ---------- */
+    function AdminPanel({ onClose }) {
+        const { products, addProduct, updateProduct, deleteProduct } = useContext(ProductsContext);
+        const [form, setForm] = useState({ name:'', price:'', category:'Split AC', stock:1, description:'', image:'' });
+        const [editing, setEditing] = useState(null);
+        const categories = ['Split AC', 'Central AC', 'Portable AC', 'Accessories'];
+
+        const handleImage = (e) => {
+            const f = e.target.files[0];
+            if (!f) return;
+            const reader = new FileReader();
+            reader.onload = () => setForm(prev=>({ ...prev, image: reader.result }));
+            reader.readAsDataURL(f);
+        };
+
+        const submit = (e) => {
+            e.preventDefault();
+            const payload = { ...form, price: Number(form.price), stock: Number(form.stock) };
+            if (editing) { updateProduct(editing.id, payload); setEditing(null); } else { addProduct(payload); }
+            setForm({ name:'', price:'', category:'Split AC', stock:1, description:'', image:'' });
+        };
+
+        const startEdit = (p) => { setEditing(p); setForm({ name:p.name, price:p.price, category:p.category, stock:p.stock, description:p.description, image:p.image }); };
+        return (
+            <div className="fixed inset-0 z-50">
+                <div className="absolute inset-0 backdrop" onClick={onClose}></div>
+                <div className="absolute left-1/2 top-10 -translate-x-1/2 w-full max-w-4xl bg-white shadow-lg rounded p-6 z-10 overflow-auto max-h-[85vh]">
+                    <div className="flex items-center justify-between">
+                        <h3 className="text-lg font-semibold">Seller Dashboard</h3>
+                        <button onClick={onClose} className="text-slate-600">Close</button>
+                    </div>
+
+                    <form onSubmit={submit} className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <input required placeholder="Product name" value={form.name} onChange={e=>setForm({...form, name:e.target.value})} className="border rounded px-3 py-2" />
+                        <input required placeholder="Price" value={form.price} onChange={e=>setForm({...form, price:e.target.value})} className="border rounded px-3 py-2" type="number" />
+                        <select value={form.category} onChange={e=>setForm({...form, category:e.target.value})} className="border rounded px-3 py-2">
+                            {categories.map(c=> <option key={c}>{c}</option>)}
+                        </select>
+                        <input required placeholder="Stock" value={form.stock} onChange={e=>setForm({...form, stock:e.target.value})} className="border rounded px-3 py-2" type="number" />
+                        <textarea placeholder="Description" value={form.description} onChange={e=>setForm({...form, description:e.target.value})} className="border rounded px-3 py-2 md:col-span-2" />
+                        <div className="md:col-span-2 flex items-center gap-3">
+                            <input type="file" accept="image/*" onChange={handleImage} />
+                            {form.image && <img src={form.image} alt="preview" className="h-14 object-contain rounded border" />}
+                        </div>
+                        <div className="md:col-span-2 flex items-center gap-3">
+                            <button type="submit" className="px-4 py-2 bg-sky-600 text-white rounded">{editing ? 'Update' : 'Add Product'}</button>
+                            {editing && <button type="button" onClick={()=>{ setEditing(null); setForm({ name:'', price:'', category:'Split AC', stock:1, description:'', image:'' }); }} className="px-4 py-2 border rounded">Cancel edit</button>}
+                        </div>
+                    </form>
+
+                    <div className="mt-6">
+                        <h4 className="font-semibold">Products</h4>
+                        <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
+                            {products.map(p => (
+                                <div key={p.id} className="border rounded p-3 flex items-center gap-3">
+                                    <div className="w-14 h-14 bg-slate-50 rounded flex items-center justify-center">
+                                        {p.image ? <img src={p.image} alt={p.name} className="object-contain h-full" /> : <div className="text-xs text-slate-400">No image</div>}
+                                    </div>
+                                    <div className="flex-1">
+                                        <div className="font-medium">{p.name}</div>
+                                        <div className="text-sm text-slate-500">${p.price} • {p.category}</div>
+                                        <div className="mt-2 flex gap-2">
+                                            <button onClick={()=>startEdit(p)} className="text-sm px-2 py-1 border rounded">Edit</button>
+                                            <button onClick={()=>deleteProduct(p.id)} className="text-sm px-2 py-1 border rounded text-red-600">Delete</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
+    /* ---------- Footer & Contact ---------- */
+    function Footer() {
+        return (
+            <footer id="about" className="mt-16 border-t bg-white">
+                <div className="max-w-7xl mx-auto px-4 py-10 grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div>
+                        <Logo />
+                        <p className="mt-3 text-slate-500 text-sm">Larana Technoloies Company ltd — Sales & installation of air conditioners. Stay Cool All Year Round</p>
+                    </div>
+                    <div>
+                        <h5 className="font-semibold">Contact</h5>
+                        <div className="mt-2 text-sm text-slate-600">Email: support@laranatech.com</div>
+                        <div className="text-sm text-slate-600">Phone: +1 (555) 123-4567</div>
+                    </div>
+                    <div>
+                        <h5 className="font-semibold">Support</h5>
+                        <ContactForm />
+                    </div>
+                </div>
+                <div className="text-center text-xs text-slate-400 pb-6">© {new Date().getFullYear()} Larana Technology. Demo project.</div>
+            </footer>
+        );
+    }
+
+    function ContactForm() {
+        const [m, setM] = useState({ name:'', email:'', message:'' });
+        const submit = (e) => { e.preventDefault(); alert('Message submitted (demo).'); setM({ name:'', email:'', message:'' }); };
+        return (
+            <form onSubmit={submit} className="mt-2 flex flex-col gap-2">
+                <input value={m.name} onChange={e=>setM({...m,name:e.target.value})} className="border rounded px-3 py-2" placeholder="Name" />
+                <input value={m.email} onChange={e=>setM({...m,email:e.target.value})} className="border rounded px-3 py-2" placeholder="Email" />
+                <textarea value={m.message} onChange={e=>setM({...m,message:e.target.value})} className="border rounded px-3 py-2" placeholder="Message"></textarea>
+                <button className="px-3 py-2 bg-sky-600 text-white rounded text-sm">Send</button>
+            </form>
+        );
+    }
+
+    /* ---------- Main App ---------- */
+    function App() {
+        const [cartOpen, setCartOpen] = useState(false);
+        const [productModal, setProductModal] = useState(null);
+        const [checkoutOpen, setCheckoutOpen] = useState(false);
+        const [adminOpen, setAdminOpen] = useState(false);
+        const [isAdmin, setIsAdmin] = useState(ls.get('larana_isAdmin', false));
+        const { add } = useContext(CartContext);
+
+        useEffect(()=> ls.set('larana_isAdmin', isAdmin), [isAdmin]);
+
+        const handleQuickAdd = (product) => add(product, { installation: false });
+
+        const handleOpenProduct = (product) => setProductModal(product);
+
+        return (
+            <div>
+                <Header onOpenCart={() => setCartOpen(true)} isAdmin={isAdmin} onAdminToggle={() => {
+                    if (isAdmin) { setIsAdmin(false); setAdminOpen(false); }
+                    else {
+                        const pw = prompt('Enter seller password (demo):');
+                        if (pw === 'admin') { setIsAdmin(true); setAdminOpen(true); } else alert('Wrong password (demo)');
+                    }
+                }} />
+
+                <main className="pt-8">
+                    <section className="relative max-w-7xl mx-auto px-4 py-10">
+                        {/* slideshow background - replace src paths with your local images */}
+                        <div className="absolute inset-0 -z-10 overflow-hidden rounded-lg">
+                            <div className="absolute inset-0">
+                                <img src="img/La climatisation.jpeg" alt="slide1" className="absolute inset-0 w-full h-full object-cover animate-slide-1" />
+                                <img src="img/download.jpeg" alt="slide2" className="absolute inset-0 w-full h-full object-cover animate-slide-2" />
+                                <img src="img/Buy Brand New Air conditioner.jpeg" alt="slide3" className="absolute inset-0 w-full h-full object-cover animate-slide-3" />
+                                <div className="absolute inset-0 bg-gradient-to-r from-black/45 via-transparent to-transparent" />
+                            </div>
+                        </div>
+
+                        <div className="relative z-10">
+                            <div className="bg-transparent rounded p-6 flex flex-col md:flex-row items-center justify-between gap-6">
+                                <div className="w-full md:w-1/2 text-white">
+                                    <h1 className="text-3xl md:text-4xl font-bold">Air Conditioning made easy</h1>
+                                    <p className="mt-2 text-white/90 max-w-xl">Shop units, book professional installation, and manage products with a simple seller dashboard. Demo SPA starter for Larana Technology.</p>
+                                    <div className="mt-4 flex gap-3">
+                                        <a href="#products" className="px-4 py-2 bg-sky-600 text-white rounded">Shop Products</a>
+                                        <a href="#services" className="px-4 py-2 border border-white/30 rounded text-white/90">Book Installation</a>
+                                    </div>
+                                </div>
+                                </div>
+                              </div>
+
+                        <style>{`
+                            /* simple cross-fade slideshow with three images */
+                            @keyframes fade {
+                                0%   { opacity: 0; transform: scale(1.02); }
+                                8%   { opacity: 1; transform: scale(1); }
+                                33%  { opacity: 1; transform: scale(1); }
+                                41%  { opacity: 0; transform: scale(0.98); }
+                                100% { opacity: 0; transform: scale(0.98); }
+                            }
+                                /* increase slideshow height */
+                                .absolute.inset-0 { min-height: 420px; }
+
+                                /* ensure each slide image fills the taller area */
+                                .animate-slide-1,
+                                .animate-slide-2,
+                                .animate-slide-3 {
+                                    height: 420px;
+                                    min-height: 420px;
+                                    object-fit: cover;
+                                }
+
+                                /* larger on bigger screens */
+                                @media (min-width: 768px) {
+                                    .absolute.inset-0 { min-height: 540px; }
+                                    .animate-slide-1,
+                                    .animate-slide-2,
+                                    .animate-slide-3 {
+                                        height: 560px;
+                                        min-height: 560px;
+                                    }
+                                }
+                            .animate-slide-1 { animation: fade 18s infinite; animation-delay: 0s; }
+                            .animate-slide-2 { animation: fade 18s infinite; animation-delay: 6s; }
+                            .animate-slide-3 { animation: fade 18s infinite; animation-delay: 12s; }
+                        `}</style>
+                    
+                        
+                    </section>
+                    <section className="max-w-7xl mx-auto px-4">
+                        <div className="bg-gradient-to-r from-sky-50 to-white border rounded p-6 flex flex-col md:flex-row items-center justify-between gap-6">
+                            <div>
+                                <h1 className="text-3xl font-bold text-slate-800">ELECTRICAL AIR CONDITIONING</h1>
+                                <p className="mt-2 text-slate-600 max-w-xl">Professional installation packages and maintenance options., Top-rated air conditioners for homes & businesses. Fast delivery, professional installation, and energy-efficient models to save you money.</p>
+                                <div className="mt-4 flex gap-3">
+                                    <a href="#products" className="px-4 py-2 bg-sky-600 text-white rounded">Shop Products</a>
+                                    <a href="#services" className="px-4 py-2 border rounded">Book Installation</a>
+                                </div>
+                            </div>
+                          
+                        </div>
+                    </section>
+
+                    <ProductsGrid onOpenProduct={handleOpenProduct} onAddQuick={handleQuickAdd} />
+                   
+                    <section id="services" className="max-w-7xl mx-auto px-4 py-10">
+                        <div className="bg-white border rounded p-6">
+                            <h3 className="font-semibold">Installation Services</h3>
+                            <p className="mt-2 text-slate-600">Book a certified technician for installation. Select date/time during checkout or contact support.</p>
+                                 <div className="services-wrapper mt-6">
+                              <h2>Our Services</h2>
+
+                              <div className="service">
+                                <h3>CCTV Cameras</h3>
+                                <p>Professional installation of surveillance systems.Remote monitoring setup for home & businessesCCTV cameras Maintenance & troubleshooting for existing cameras</p>
+                              </div>
+
+                              <div className="service">
+                                <h3>Fire Alarm Systems 🔔🔥</h3>
+                                <p>Installation of fire alarm systems with smoke detectors, heat sensors, and panels. We also offer testing and regular maintenance for safety compliance.</p>
+                              </div>
+
+                              <div className="service">
+                                <h3>HVAC & Air Conditioning</h3>
+                                <p>Energy-efficient heating, ventilation, and cooling systems. Services include installation, servicing, gas refilling, and preventive maintenance.</p>
+                              </div>
+
+                              <div className="service">
+                                <h3>Networking Solutions</h3>
+                                <p>Structured cabling, router and switch setup, Wi-Fi, and secure LAN configuration for stable internet and business connectivity.</p>
+                              </div>
+
+                              <div className="service">
+                                <h3>Kitchen Hood Installation</h3>
+                                <p>Modern extractor and hood installation for proper ventilation, plus repair and maintenance for existing systems.</p>
+                              </div>
+
+                              <div className="service">
+                                <h3>Electrical Services</h3>
+                                <p>We handle wiring, lighting, sockets, and fault detection. Full electrical solutions with a focus on safety and reliability.</p>
+                                </div>
+                                <div className="service">
+                                <h3>Plumbing Services</h3>
+                                <p>From leak detection and pipe repairs to full bathroom/kitchen installations, we provide complete plumbing solutions.</p>
+                                </div>
+
+                              <style>{`
+                                /* Services section (scoped) */
+                                .services-wrapper {
+                                  max-width: 1000px;
+                                  margin: 28px auto 0;
+                                  padding: 22px;
+                                  background: #ffffff;
+                                  border-radius: 12px;
+                                  box-shadow: 0 8px 24px rgba(2,6,23,0.08);
+                                  border: 1px solid rgba(2,6,23,0.04);
+                                }
+                                .services-wrapper h2 {
+                                  text-align: center;
+                                  margin-bottom: 18px;
+                                  color: #003366;
+                                  font-size: 1.25rem;
+                                  font-weight: 700;
+                                  letter-spacing: 0.2px;
+                                }
+                                .service {
+                                  margin-bottom: 18px;
+                                  padding: 12px;
+                                  border-radius: 8px;
+                                  transition: transform 0.18s ease, box-shadow 0.18s ease;
+                                  background: linear-gradient(180deg, #ffffff, #fbfdff);
+                                  border: 1px solid rgba(3,105,161,0.04);
+                                }
+                                .service:hover {
+                                  transform: translateY(-4px);
+                                  box-shadow: 0 12px 30px rgba(2,6,23,0.06);
+                                }
+                                .service h3 {
+                                  color: #004080;
+                                  margin-bottom: 6px;
+                                  font-size: 1.03rem;
+                                  font-weight: 600;
+                                }
+                                .service p {
+                                  line-height: 1.6;
+                                  color: #475569;
+                                  margin: 0;
+                                  font-size: 0.96rem;
+                                }
+
+                                /* responsive tweaks */
+                                @media (max-width: 640px) {
+                                  .services-wrapper { padding: 16px; margin: 18px 12px 0; }
+                                  .services-wrapper h2 { font-size: 1.05rem; }
+                                }
+                              `}</style>
+                            </div>
+                            <div className="mt-4">
+                                <button onClick={()=>{ alert('To include installation, choose it on the product page or during checkout.'); }} className="px-4 py-2 bg-sky-600 text-white rounded">How to book</button>
+                            </div>
+                        </div>
+                    </section>
+
+                </main>
+
+                <Footer />
+
+                <ProductModal product={productModal} onClose={()=>setProductModal(null)} onAddToCart={(p,opts)=>add(p, opts)} />
+                <CartDrawer isOpen={cartOpen} onClose={()=>setCartOpen(false)} onCheckout={()=>{ setCartOpen(false); setCheckoutOpen(true); }} />
+                {checkoutOpen && <Checkout onDone={()=>setCheckoutOpen(false)} />}
+
+                {adminOpen && isAdmin && <AdminPanel onClose={() => { setAdminOpen(false); setIsAdmin(false); }} />}
+
+            </div>
+        );
+    }
+
+    /* ---------- App wrapper with providers ---------- */
+    function Root() {
+        return (
+            <ProductsProvider>
+                <CartProvider>
+                    <App />
+                </CartProvider>
+            </ProductsProvider>
+        );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<Root />);
+    </script>
+    </script>
+    <style>
+            /* Footer */
+    footer{padding:30px 0;color:var(--muted);font-size:0.9rem}
+    /* Responsive */
+    @media (max-width:900px){
+     .hero{grid-template-columns:1fr;gap:18px}
+     .shop-layout{grid-template-columns:1fr;gap:12px}
+     .modal-card{grid-template-columns:1fr;overflow:auto}
+     .modal-card .thumbs{flex-direction:row;overflow:auto}
+     .logo{width:40px;height:40px}
+    }
+         /* Footer */
+    .footer {
+      background: linear-gradient(180deg,#0b1220,#071024);
+      color: #dbeafe;
+      padding: 40px 20px;
+      margin-top: 40px;
+      border-top: 1px solid rgba(255,255,255,0.04);
+    }
+    .footer .wrap {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      gap: 28px;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      align-items: flex-start;
+    }
+    .footer .col { flex: 1; min-width: 220px; }
+    .footer .brand {
+      font-weight: 700;
+      font-size: 1.25rem;
+      color: #fff;
+      margin-bottom: 8px;
+      letter-spacing: .4px;
+    }
+    .footer p.lead {
+      margin: 0 0 14px 0;
+      color: #a8c7ff;
+      line-height: 1.45;
+      font-size: 0.95rem;
+    }
+
+    /* Social icons */
+    .sns { display:flex; gap:8px; align-items:center; margin-bottom:10px; }
+    .icon-btn {
+      width:44px; height:44px; display:inline-flex; align-items:center; justify-content:center;
+      border-radius:10px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.04);
+      transition: transform .12s ease, background .12s ease; cursor:pointer; text-decoration:none;
+    }
+    .icon-btn:hover { transform: translateY(-4px); background: rgba(255,255,255,0.06); }
+    .icon-btn svg { width:20px; height:20px; display:block; fill: #fff; opacity: .95; }
+
+    /* Contact */
+    .contact-item { display:flex; gap:10px; align-items:center; color:#cfe3ff; margin:8px 0; font-size:0.95rem; }
+    .contact-item svg { width:18px; height:18px; opacity:.9; }
+
+    /* Map box */
+    .map {
+      margin-top:8px;
+      border-radius:10px;
+      overflow:hidden;
+      border: 1px solid rgba(255,255,255,0.03);
+      background: linear-gradient(180deg,#071027,#061427);
+      padding:10px;
+    }
+    .map .addr { color:#a7c9ff; font-size:0.92rem; line-height:1.3; margin-bottom:6px; }
+    .map .mini-map {
+      background: linear-gradient(180deg,#0b2746,#032a2b);
+      height:110px;
+      border-radius:8px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      color: rgba(255,255,255,0.85);
+      font-weight:600;
+      font-size:0.95rem;
+    }
+
+    /* Bottom row */
+    .footer .bottom {
+      margin-top:26px;
+      border-top:1px solid rgba(255,255,255,0.03);
+      padding-top:18px;
+      display:flex;
+      justify-content:space-between;
+      gap:12px;
+      flex-wrap:wrap;
+      align-items:center;
+      color:#9fbbe9;
+      font-size:0.92rem;
+    }
+    .footer a.small-link { color:#bcd7ff; text-decoration:none; margin-left:14px; }
+    .footer a.small-link:hover { text-decoration:underline; }
+
+    @media (max-width:720px){
+      .footer .wrap { padding:0 8px; }
+      .sns { gap:6px; }
+      .icon-btn { width:40px; height:40px; }
+    }
+    </style>
+      <footer class="footer" role="contentinfo">
+    <div class="wrap">
+      <div class="col">
+        <div class="brand">Service</div>
+        <p class="lead">A modern demo store showcasing clean UI and smooth interactions. Follow us for updates, new drops, and behind-the-scenes peeks.</p>
+
+        <div class="sns" aria-label="Follow Shoply">
+          <a class="icon-btn" href="https://www.instagram.com/" target="_blank" rel="noopener" aria-label="Instagram">
+            <!-- Instagram icon -->
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm6.5-.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4z"/></svg>
+          </a>
+          <a class="icon-btn" href="https://x.com/" target="_blank" rel="noopener" aria-label="X (Twitter)">
+            <!-- X icon -->
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 8-14 8V3z"/></svg>
+          </a>
+          <a class="icon-btn" href="laranatechnologiescompanyltd@gmail.com" aria-label="Email">
+            <!-- Email icon -->
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6.5V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6.5L12 12 2 6.5zM12 10L4 6h16l-8 4z"/></svg>
+          </a>
+        </div>
+      </div>
+
+      <div class="col" aria-label="Contact information">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap">
+          <div style="flex:1;min-width:170px">
+            <div style="font-weight:700;color:#fff;margin-bottom:8px">Contact</div>
+            <div class="contact-item"><svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l1.9-1.9a1 1 0 0 1 1-.2 11.3 11.3 0 0 0 3.5.6 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h2.5a1 1 0 0 1 1 1 11.3 11.3 0 0 0 .6 3.5 1 1 0 0 1-.2 1l-1.9 1.9z"/></svg> <span>+250788588671</span></div>
+            <div class="contact-item"><svg viewBox="0 0 24 24"><path d="M12 13.5c-2.5 0-4.5-2-4.5-4.5S9.5 4.5 12 4.5 16.5 6.5 16.5 9 14.5 13.5 12 13.5zM12 15.5c3.1 0 9 1.6 9 4.5v1H3v-1c0-2.9 5.9-4.5 9-4.5z"/></svg> <span>laranatechnologiescompanyltd@gmail.com.example</span></div>
+          </div>
+
+          <div style="flex:1;min-width:220px">
+            <div style="font-weight:700;color:#fff;margin-bottom:8px">Visit</div>
+            <div class="map" aria-hidden="false">
+              <div class="addr">Nyamirambo road, near chic<br/>3355+8H, Kigali</div>
+              <div class="mini-map" role="img" aria-label="Map showing approximate location">
+                <iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3460.4646085299855!2d30.05610449065522!3d-1.941727073813372!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x19dca4189c192a01%3A0x1abff61613ac0602!2sCHIC!5e1!3m2!1sen!2srw!4v1758017506207!5m2!1sen!2srw" width="600" height="450" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade">MAP PREVIEW</iframe>
+                
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col" style="min-width:220px">
+        <div style="font-weight:700;color:#fff;margin-bottom:8px">About</div>
+        <p class="lead">We sells delightful air conditioners — fast, accessible, and fast installation. Explore products, save favorites, and enjoy quick checkout flows in this site store.</p>
+
+        <div style="margin-top:6px">
+          <a class="small-link" href="#" aria-label="Privacy policy">Privacy</a>
+          <a class="small-link" href="#" aria-label="Terms of service">Terms</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="wrap bottom" style="max-width:1200px;">
+      <div>© <span id="shoplyYear"></span> LARANA TECHNOLOGY COMPANY LTD— Built with care.</div>
+      <div>Made with ♥ · <a href="#" class="small-link">Support</a></div>
+    </div>
+  </footer>
+
+  <script>
+    // Footer small behavior
+    document.getElementById('shoplyYear').textContent = new Date().getFullYear();
+  </script>
+</body>
+</html>
